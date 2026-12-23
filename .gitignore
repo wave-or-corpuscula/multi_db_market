@@ -1,0 +1,10 @@
+.env
+bin/
+*.exe
+*.test
+*.out
+.idea/
+.vscode/
+temp.txt
+
+shop

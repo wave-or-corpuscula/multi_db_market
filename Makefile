@@ -1,7 +1,13 @@
 -include .env
 export
 
-.PHONY: up down logs psql run test
+POSTGRES_SSLMODE ?= disable
+
+.PHONY: up down logs psql run test migrate-up migrate-down migrate-status migrate-create
+
+GOOSE_DRIVER = postgres
+GOOSE_MIGRATION_DIR = ./migrations
+GOOSE_DBSTRING = postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(POSTGRES_DB)?sslmode=$(POSTGRES_SSLMODE)
 
 up:
 	docker compose up -d
@@ -21,3 +27,16 @@ run:
 
 test:
 	go test ./... -v -count=1
+
+migrate-up:
+	goose up
+
+migrate-down:
+	goose down
+
+migrate-status:
+	goose status
+
+migrate-create:
+	@read -p "Migration name (ex: add_products): " name; \
+	goose create $$name sql

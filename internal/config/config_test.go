@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	_ "github.com/stretchr/testify/require"
 )
 
 func TestMain(m *testing.M) {
@@ -121,10 +120,8 @@ func TestLoad(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			os.Clearenv()
-
 			for key, val := range tt.envs {
-				os.Setenv(key, val)
+				t.Setenv(key, val)
 			}
 
 			cfg, err := Load()
@@ -133,18 +130,18 @@ func TestLoad(t *testing.T) {
 				return
 			}
 
-			require.Equal(t, cfg.PostgresDB, tt.expectedEnvs["POSTGRES_DB"])
-			require.Equal(t, cfg.PostgresUser, tt.expectedEnvs["POSTGRES_USER"])
-			require.Equal(t, cfg.PostgresPassword, tt.expectedEnvs["POSTGRES_PASSWORD"])
-			require.Equal(t, cfg.PostgresPort, tt.expectedEnvs["POSTGRES_PORT"])
-			require.Equal(t, cfg.PostgresMaxConns, tt.expectedEnvs["POSTGRES_MAX_CONNS"])
-			require.Equal(t, cfg.PostgresMinConns, tt.expectedEnvs["POSTGRES_MIN_CONNS"])
-			require.Equal(t, cfg.PostgresMaxConnLifetime, tt.expectedEnvs["POSTGRES_MAX_CONN_LIFETIME"])
-			require.Equal(t, cfg.PostgresMaxConnIdleTime, tt.expectedEnvs["POSTGRES_MAX_CONN_IDLE_TIME"])
+			require.Equal(t, tt.expectedEnvs["POSTGRES_DB"], cfg.PostgresDB)
+			require.Equal(t, tt.expectedEnvs["POSTGRES_USER"], cfg.PostgresUser)
+			require.Equal(t, tt.expectedEnvs["POSTGRES_PASSWORD"], cfg.PostgresPassword)
+			require.Equal(t, tt.expectedEnvs["POSTGRES_PORT"], cfg.PostgresPort)
+			require.Equal(t, tt.expectedEnvs["POSTGRES_MAX_CONNS"], cfg.PostgresMaxConns)
+			require.Equal(t, tt.expectedEnvs["POSTGRES_MIN_CONNS"], cfg.PostgresMinConns)
+			require.Equal(t, tt.expectedEnvs["POSTGRES_MAX_CONN_LIFETIME"], cfg.PostgresMaxConnLifetime)
+			require.Equal(t, tt.expectedEnvs["POSTGRES_MAX_CONN_IDLE_TIME"], cfg.PostgresMaxConnIdleTime)
 
-			require.Equal(t, cfg.HTTPAddr, tt.expectedEnvs["HTTP_ADDR"])
-			require.Equal(t, cfg.LogLevel, tt.expectedEnvs["LOG_LEVEL"])
-			require.Equal(t, cfg.ShutdownTimeout, tt.expectedEnvs["SHUTDOWN_TIMEOUT"])
+			require.Equal(t, tt.expectedEnvs["HTTP_ADDR"], cfg.HTTPAddr)
+			require.Equal(t, tt.expectedEnvs["LOG_LEVEL"], cfg.LogLevel)
+			require.Equal(t, tt.expectedEnvs["SHUTDOWN_TIMEOUT"], cfg.ShutdownTimeout)
 		})
 	}
 }

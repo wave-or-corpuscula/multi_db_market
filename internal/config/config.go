@@ -6,7 +6,6 @@ import (
 	"net"
 	"net/url"
 	"os"
-	_ "os"
 	"strconv"
 	"time"
 )
@@ -17,7 +16,7 @@ type HTTPConfig struct {
 	ShutdownTimeout time.Duration
 }
 
-var (
+const (
 	DefaultHTTPAddr        = ":8080"
 	DefaultLogLevel        = "info"
 	DefaultShutdownTimeout = 10 * time.Second

@@ -14,6 +14,8 @@ func TestMain(m *testing.M) {
 }
 
 func TestLoad(t *testing.T) {
+	os.Clearenv()
+
 	tests := []struct {
 		name          string
 		envs          map[string]string

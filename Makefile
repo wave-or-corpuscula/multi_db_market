@@ -3,7 +3,7 @@ export
 
 POSTGRES_SSLMODE ?= disable
 
-.PHONY: up down logs psql run test migrate-up migrate-down migrate-status migrate-create
+.PHONY: up down logs psql run test test-short migrate-up migrate-down migrate-status migrate-create
 
 GOOSE_DRIVER = postgres
 GOOSE_MIGRATION_DIR = ./migrations
@@ -27,6 +27,9 @@ run:
 
 test:
 	go test ./... -v -count=1
+
+test-short:
+	go test ./... -v -count=1 -short
 
 migrate-up:
 	goose up

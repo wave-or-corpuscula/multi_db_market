@@ -9,7 +9,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type OrderRepository interface{}
+type OrderRepository interface {
+	Create(ctx context.Context, o *domain.Order) error
+	GetByID(ctx context.Context, id uuid.UUID) (domain.Order, error)
+	ListByUserID(ctx context.Context, userID uuid.UUID, limit, offset int) ([]domain.Order, error)
+}
 
 type OrderRepo struct {
 	db dbtx
@@ -92,6 +96,7 @@ func (r *OrderRepo) GetByID(ctx context.Context, id uuid.UUID) (domain.Order, er
 		SELECT id, user_id, status, total_amount, created_at, updated_at
 		FROM orders
 		WHERE id = $1
+		ORDER BY id;
 `, id).Scan(&o.ID, &o.UserID, &o.Status, &o.TotalAmount, &o.CreatedAt, &o.UpdatedAt)
 	if err != nil {
 		return domain.Order{}, Wrap("get order by id", ToErrNotFound(err))

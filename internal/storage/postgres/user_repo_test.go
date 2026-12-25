@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"shop/internal/domain"
+	"shop/migrations"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -68,7 +69,9 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
-	if err := goose.UpContext(ctx, migrationDB, "../../../migrations"); err != nil {
+	goose.SetBaseFS(migrations.FS)
+
+	if err := goose.UpContext(ctx, migrationDB, "."); err != nil {
 		fmt.Fprintf(os.Stderr, "failed to run migrations: %v\n", err)
 		migrationDB.Close()
 		os.Exit(1)

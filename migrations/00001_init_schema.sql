@@ -28,7 +28,7 @@ CREATE TABLE orders (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX idx_users_orders_desc ON orders(user_id, created_at DESC);
+CREATE INDEX idx_orders_user_id_created_at ON orders(user_id, created_at DESC);
 
 CREATE TABLE order_items (
   id UUID PRIMARY KEY,
@@ -41,7 +41,7 @@ CREATE TABLE order_items (
   UNIQUE (order_id, product_id)
 );
 
-CREATE INDEX idx_product_id ON order_items(product_id);
+CREATE INDEX idx_order_items_product_id ON order_items(product_id);
 
 -- +goose Down
 DROP TABLE order_items;

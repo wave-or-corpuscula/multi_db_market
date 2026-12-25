@@ -29,14 +29,10 @@ func NewUser(email, name string) (User, error) {
 		return User{}, fmt.Errorf("cannot create UUIDv7: %w", err)
 	}
 
-	now := time.Now().UTC()
-
 	return User{
-		ID:        id,
-		Email:     email,
-		Name:      name,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:    id,
+		Email: email,
+		Name:  name,
 	}, nil
 }
 
@@ -56,7 +52,7 @@ type Order struct {
 	ID          uuid.UUID
 	UserID      uuid.UUID
 	Status      OrderStatus
-	TotalAmount int
+	TotalAmount int64
 	Items       []OrderItem
 	CreatedAt   time.Time
 	UpdatedAt   time.Time

@@ -16,10 +16,10 @@ type UserRepository interface {
 }
 
 type UserRepo struct {
-	db dbtx
+	db queryer
 }
 
-func NewUserRepo(db dbtx) *UserRepo {
+func NewUserRepo(db queryer) *UserRepo {
 	return &UserRepo{
 		db: db,
 	}
@@ -29,12 +29,12 @@ func (r *UserRepo) Create(ctx context.Context, u *domain.User) error {
 	if u.ID == uuid.Nil {
 		return fmt.Errorf("[postgres]: cannot insert user with nil id: %w", domain.ErrInvalidInput)
 	}
-	_, err := r.db.Exec(
+	err := r.db.QueryRow(
 		ctx,
-		`INSERT INTO users (id, email, name, created_at, updated_at)
-		 VALUES ($1, $2, $3, $4, $5);`,
-		u.ID, u.Email, u.Name, u.CreatedAt, u.UpdatedAt,
-	)
+		`INSERT INTO users (id, email, name)
+		 VALUES ($1, $2, $3) RETURNING created_at, updated_at`,
+		u.ID, u.Email, u.Name,
+	).Scan(&u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
 		return Wrap("create user", ToErrAlreadyExists(err))
 	}

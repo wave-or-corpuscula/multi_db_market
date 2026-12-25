@@ -15,10 +15,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type dbtx interface {
+type queryer interface {
 	Exec(ctx context.Context, query string, args ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, query string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, query string, args ...any) pgx.Row
+}
+
+type txBeginner interface {
 	Begin(ctx context.Context) (pgx.Tx, error)
 	BeginTx(ctx context.Context, txOptions pgx.TxOptions) (pgx.Tx, error)
 }
@@ -50,7 +53,7 @@ func NewPool(ctx context.Context, cfg config.PostgresConfig) (*pgxpool.Pool, err
 	return pool, nil
 }
 
-func ToErrNotFound(err error) error {
+func toErrNotFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrNotFound
 	}
@@ -58,17 +61,17 @@ func ToErrNotFound(err error) error {
 	return err
 }
 
-func ToErrAlreadyExists(err error) error {
+func toErrAlreadyExists(err error) error {
 	var pgErr *pgconn.PgError
 
 	if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.UniqueViolation {
-		return domain.ErrAlreadyExists
+		return fmt.Errorf("%w: constraint %s", domain.ErrAlreadyExists, pgErr.ConstraintName)
 	}
 
 	return err
 }
 
-func Wrap(op string, err error) error {
+func wrap(op string, err error) error {
 	if err == nil {
 		return nil
 	}

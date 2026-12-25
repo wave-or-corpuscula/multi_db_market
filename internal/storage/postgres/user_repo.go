@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"fmt"
 
 	"shop/internal/domain"
 
@@ -27,7 +26,7 @@ func NewUserRepo(db queryer) *UserRepo {
 
 func (r *UserRepo) Create(ctx context.Context, u *domain.User) error {
 	if u.ID == uuid.Nil {
-		return fmt.Errorf("[postgres]: cannot insert user with nil id: %w", domain.ErrInvalidInput)
+		return wrap("[postgres]: cannot insert user with nil id", domain.ErrInvalidInput)
 	}
 	err := r.db.QueryRow(
 		ctx,
@@ -36,7 +35,7 @@ func (r *UserRepo) Create(ctx context.Context, u *domain.User) error {
 		u.ID, u.Email, u.Name,
 	).Scan(&u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
-		return Wrap("create user", ToErrAlreadyExists(err))
+		return wrap("create user", toErrAlreadyExists(err))
 	}
 
 	return nil
@@ -51,7 +50,7 @@ func (r *UserRepo) GetByID(ctx context.Context, id uuid.UUID) (domain.User, erro
 		 WHERE id = $1`, id).
 		Scan(&user.ID, &user.Email, &user.Name, &user.CreatedAt, &user.UpdatedAt)
 	if err != nil {
-		return domain.User{}, Wrap("get user by id", ToErrNotFound(err))
+		return domain.User{}, wrap("get user by id", toErrNotFound(err))
 	}
 
 	return user, nil
@@ -66,7 +65,7 @@ func (r *UserRepo) GetByEmail(ctx context.Context, email string) (domain.User, e
 		 WHERE email = $1`, email).
 		Scan(&user.ID, &user.Email, &user.Name, &user.CreatedAt, &user.UpdatedAt)
 	if err != nil {
-		return domain.User{}, Wrap("get user by email", ToErrNotFound(err))
+		return domain.User{}, wrap("get user by email", toErrNotFound(err))
 	}
 
 	return user, nil

@@ -783,19 +783,18 @@ func TestOrderRepo_ListByUserID(t *testing.T) {
 	now := time.Now().UTC()
 
 	product := domain.Product{
-		ID:        uuid.Must(uuid.NewV7()),
-		Name:      "test product",
-		Price:     100,
-		Stock:     10,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:    uuid.Must(uuid.NewV7()),
+		Name:  "test product",
+		Price: 100,
+		Stock: 10,
 	}
 
-	_, err = pool.Exec(t.Context(),
-		`INSERT INTO products (id, name, description, category, brand, price, stock, created_at, updated_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);`,
+	err = pool.QueryRow(t.Context(),
+		`INSERT INTO products (id, name, description, category, brand, price, stock)
+	   VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING created_at, updated_at`,
 		product.ID, product.Name, product.Description, product.Category,
-		product.Brand, product.Price, product.Stock, product.CreatedAt, product.UpdatedAt)
+		product.Brand, product.Price, product.Stock).
+		Scan(&product.CreatedAt, &product.UpdatedAt)
 	require.NoError(t, err)
 
 	makeOrder := func(userID uuid.UUID, createdAt time.Time, withItems bool) domain.Order {
@@ -825,13 +824,17 @@ func TestOrderRepo_ListByUserID(t *testing.T) {
 	}
 
 	oldest := makeOrder(user.ID, now, true)
-	middle := makeOrder(user.ID, now.Add(time.Second), false)
-	latest := makeOrder(user.ID, now.Add(2*time.Second), true)
-	foreign := makeOrder(otherUser.ID, now.Add(3*time.Second), true)
+	middle := makeOrder(user.ID, now, false)
+	latest := makeOrder(user.ID, now, true)
+	foreign := makeOrder(otherUser.ID, now, true)
 
-	for _, o := range []domain.Order{oldest, middle, latest, foreign} {
-		err = repo.Create(t.Context(), &o)
+	// Create fills CreatedAt/UpdatedAt from DB (DEFAULT now()).
+	// Insert in chronological order; DB timestamps define ordering.
+	for _, o := range []*domain.Order{&oldest, &middle, &latest, &foreign} {
+		err = repo.Create(t.Context(), o)
 		require.NoError(t, err)
+		require.False(t, o.CreatedAt.IsZero())
+		require.False(t, o.UpdatedAt.IsZero())
 	}
 
 	tests := []struct {

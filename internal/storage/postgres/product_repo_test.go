@@ -22,8 +22,6 @@ func TestProductRepo_Create(t *testing.T) {
 	productID, err := uuid.NewV7()
 	require.NoError(t, err)
 
-	now := time.Now().UTC()
-
 	product := domain.Product{
 		ID:          productID,
 		Name:        "test product",
@@ -32,8 +30,6 @@ func TestProductRepo_Create(t *testing.T) {
 		Brand:       "test brand",
 		Price:       100,
 		Stock:       10,
-		CreatedAt:   now,
-		UpdatedAt:   now,
 	}
 
 	tests := []struct {
@@ -308,9 +304,9 @@ func TestProductRepo_CheckConstraints(t *testing.T) {
 	now := time.Now().UTC()
 
 	tests := []struct {
-		name    string
-		price   int64
-		stock   int
+		name  string
+		price int64
+		stock int
 	}{
 		{
 			name:  "zero price",
@@ -450,3 +446,4 @@ func TestProductRepo_ListEmpty(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, got)
 }
+

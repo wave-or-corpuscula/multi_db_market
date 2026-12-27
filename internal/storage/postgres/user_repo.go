@@ -6,6 +6,7 @@ import (
 	"shop/internal/domain"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 type UserRepository interface {
@@ -24,11 +25,22 @@ func NewUserRepo(db queryer) *UserRepo {
 	}
 }
 
+func (r *UserRepo) conn(ctx context.Context) queryer {
+	tx, ok := ctx.Value(txKey{}).(pgx.Tx)
+	if ok {
+		return tx
+	}
+
+	return r.db
+}
+
 func (r *UserRepo) Create(ctx context.Context, u *domain.User) error {
+	tx := r.conn(ctx)
+
 	if u.ID == uuid.Nil {
 		return wrap("[postgres]: cannot insert user with nil id", domain.ErrInvalidInput)
 	}
-	err := r.db.QueryRow(
+	err := tx.QueryRow(
 		ctx,
 		`INSERT INTO users (id, email, name)
 		 VALUES ($1, $2, $3) RETURNING created_at, updated_at`,
@@ -42,9 +54,10 @@ func (r *UserRepo) Create(ctx context.Context, u *domain.User) error {
 }
 
 func (r *UserRepo) GetByID(ctx context.Context, id uuid.UUID) (domain.User, error) {
+	tx := r.conn(ctx)
 	var user domain.User
 
-	err := r.db.QueryRow(ctx,
+	err := tx.QueryRow(ctx,
 		`SELECT id, email, name, created_at, updated_at 
 	   FROM users 
 		 WHERE id = $1`, id).
@@ -57,9 +70,10 @@ func (r *UserRepo) GetByID(ctx context.Context, id uuid.UUID) (domain.User, erro
 }
 
 func (r *UserRepo) GetByEmail(ctx context.Context, email string) (domain.User, error) {
+	tx := r.conn(ctx)
 	var user domain.User
 
-	err := r.db.QueryRow(ctx,
+	err := tx.QueryRow(ctx,
 		`SELECT id, email, name, created_at, updated_at 
 	   FROM users 
 		 WHERE email = $1`, email).

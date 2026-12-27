@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -101,7 +102,10 @@ func TestOrderRepo_Create(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			order.ID = tt.orderID
 
-			err = repo.Create(t.Context(), &order)
+			txManager := NewTxManager(pool)
+			err = txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+				return repo.Create(ctx, &order)
+			})
 			require.ErrorIs(t, err, tt.expectedError)
 
 			if tt.expectedError != nil {
@@ -245,7 +249,10 @@ func TestOrderRepo_GetByID(t *testing.T) {
 		UpdatedAt: now,
 	}
 
-	err = repo.Create(t.Context(), &order)
+	txManager := NewTxManager(pool)
+	err = txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+		return repo.Create(ctx, &order)
+	})
 	require.NoError(t, err)
 
 	notExistsID, err := uuid.NewV7()
@@ -327,7 +334,10 @@ func TestOrderRepo_GetByIDNoItems(t *testing.T) {
 		UpdatedAt:   now,
 	}
 
-	err = repo.Create(t.Context(), &order)
+	txManager := NewTxManager(pool)
+	err = txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+		return repo.Create(ctx, &order)
+	})
 	require.NoError(t, err)
 
 	got, err := repo.GetByID(t.Context(), order.ID)
@@ -364,7 +374,10 @@ func TestOrderRepo_CreateEmptyItems(t *testing.T) {
 		UpdatedAt:   now,
 	}
 
-	err = repo.Create(t.Context(), &order)
+	txManager := NewTxManager(pool)
+	err = txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+		return repo.Create(ctx, &order)
+	})
 	require.NoError(t, err)
 
 	var got domain.Order
@@ -431,7 +444,10 @@ func TestOrderRepo_CreateAllStatuses(t *testing.T) {
 				UpdatedAt:   now,
 			}
 
-			err = repo.Create(t.Context(), &order)
+			txManager := NewTxManager(pool)
+			err = txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+				return repo.Create(ctx, &order)
+			})
 			require.NoError(t, err)
 
 			var gotStatus domain.OrderStatus
@@ -580,7 +596,10 @@ func TestOrderRepo_CreateInvalidInput(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			order := tt.order()
 
-			err = repo.Create(t.Context(), &order)
+			txManager := NewTxManager(pool)
+			err = txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+				return repo.Create(ctx, &order)
+			})
 			require.Error(t, err)
 
 			if tt.expectedError != nil {
@@ -662,7 +681,10 @@ func TestOrderRepo_CreateRollbackOnItemsError(t *testing.T) {
 		UpdatedAt: now,
 	}
 
-	err = repo.Create(t.Context(), &order)
+	txManager := NewTxManager(pool)
+	err = txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+		return repo.Create(ctx, &order)
+	})
 	require.ErrorIs(t, err, domain.ErrAlreadyExists)
 
 	var count int
@@ -694,7 +716,10 @@ func TestOrderRepo_CreateNotFoundUser(t *testing.T) {
 		UpdatedAt:   time.Now().UTC(),
 	}
 
-	err := repo.Create(t.Context(), &order)
+	txManager := NewTxManager(pool)
+	err := txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+		return repo.Create(ctx, &order)
+	})
 	require.Error(t, err)
 	require.NotErrorIs(t, err, domain.ErrAlreadyExists)
 
@@ -743,7 +768,11 @@ func TestOrderRepo_CreateNotFoundProduct(t *testing.T) {
 		UpdatedAt: now,
 	}
 
-	err = repo.Create(t.Context(), &order)
+	txManager := NewTxManager(pool)
+
+	err = txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+		return repo.Create(ctx, &order)
+	})
 	require.Error(t, err)
 	require.NotErrorIs(t, err, domain.ErrAlreadyExists)
 

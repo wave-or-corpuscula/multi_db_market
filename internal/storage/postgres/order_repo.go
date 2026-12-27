@@ -30,7 +30,18 @@ func NewOrderRepo(db OrderDB) *OrderRepo {
 	}
 }
 
+func (r *OrderRepo) conn(ctx context.Context) queryer {
+	tx, ok := ctx.Value(txKey{}).(pgx.Tx)
+	if ok {
+		return tx
+	}
+
+	return r.db
+}
+
 func (r *OrderRepo) Create(ctx context.Context, o *domain.Order) error {
+	tx := r.conn(ctx)
+
 	if o.ID == uuid.Nil {
 		return wrap("[postgres]: cannot insert order with nil id", domain.ErrInvalidInput)
 	}
@@ -41,13 +52,13 @@ func (r *OrderRepo) Create(ctx context.Context, o *domain.Order) error {
 		}
 	}
 
-	tx, err := r.db.Begin(ctx)
-	if err != nil {
-		return wrap("begin transaction", err)
-	}
-	defer tx.Rollback(ctx)
+	// tx, err := r.db.Begin(ctx)
+	// if err != nil {
+	// 	return wrap("begin transaction", err)
+	// }
+	// defer tx.Rollback(ctx)
 
-	err = tx.QueryRow(
+	err := tx.QueryRow(
 		ctx,
 		`
 		INSERT INTO orders (id, user_id, status, total_amount)
@@ -88,25 +99,23 @@ func (r *OrderRepo) Create(ctx context.Context, o *domain.Order) error {
 		return wrap("close batch", err)
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return wrap("commit order transaction", err)
-	}
-
 	return nil
 }
 
 func (r *OrderRepo) GetByID(ctx context.Context, id uuid.UUID) (domain.Order, error) {
+	tx := r.conn(ctx)
+
 	var o domain.Order
 
-	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{
-		IsoLevel: pgx.RepeatableRead,
-	})
-	if err != nil {
-		return domain.Order{}, wrap("begin transaction", err)
-	}
-	defer tx.Rollback(ctx)
+	// tx, err := r.db.BeginTx(ctx, pgx.TxOptions{
+	// 	IsoLevel: pgx.RepeatableRead,
+	// })
+	// if err != nil {
+	// 	return domain.Order{}, wrap("begin transaction", err)
+	// }
+	// defer tx.Rollback(ctx)
 
-	err = tx.QueryRow(ctx, `
+	err := tx.QueryRow(ctx, `
 		SELECT id, user_id, status, total_amount, created_at, updated_at
 		FROM orders
 		WHERE id = $1
@@ -145,23 +154,20 @@ func (r *OrderRepo) GetByID(ctx context.Context, id uuid.UUID) (domain.Order, er
 
 	rows.Close()
 
-	if err := tx.Commit(ctx); err != nil {
-		return domain.Order{}, wrap("commit transaction", err)
-	}
-
 	o.Items = items
 
 	return o, nil
 }
 
 func (r *OrderRepo) ListByUserID(ctx context.Context, userID uuid.UUID, limit, offset int) ([]domain.Order, error) {
-	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{
-		IsoLevel: pgx.RepeatableRead,
-	})
-	if err != nil {
-		return nil, wrap("begin transaction", err)
-	}
-	defer tx.Rollback(ctx)
+	tx := r.conn(ctx)
+	// tx, err := r.db.BeginTx(ctx, pgx.TxOptions{
+	// 	IsoLevel: pgx.RepeatableRead,
+	// })
+	// if err != nil {
+	// 	return nil, wrap("begin transaction", err)
+	// }
+	// defer tx.Rollback(ctx)
 
 	orderRows, err := tx.Query(ctx, `
 		SELECT id, user_id, status, total_amount, created_at, updated_at
@@ -227,10 +233,6 @@ func (r *OrderRepo) ListByUserID(ctx context.Context, userID uuid.UUID, limit, o
 	}
 
 	itemRows.Close()
-
-	if err := tx.Commit(ctx); err != nil {
-		return nil, wrap("commit transaction", err)
-	}
 
 	for i := range orders {
 		orders[i].Items = items[orders[i].ID]

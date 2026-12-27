@@ -6,6 +6,7 @@ import (
 	"shop/internal/domain"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 type ProductRepository interface {
@@ -25,12 +26,23 @@ func NewProductRepo(db queryer) *ProductRepo {
 	}
 }
 
+func (r *ProductRepo) conn(ctx context.Context) queryer {
+	tx, ok := ctx.Value(txKey{}).(pgx.Tx)
+	if ok {
+		return tx
+	}
+
+	return r.db
+}
+
 func (r *ProductRepo) Create(ctx context.Context, p *domain.Product) error {
+	tx := r.conn(ctx)
+
 	if p.ID == uuid.Nil {
 		return wrap("[postgres]: cannot insert product with nil id", domain.ErrInvalidInput)
 	}
 
-	err := r.db.QueryRow(ctx,
+	err := tx.QueryRow(ctx,
 		`INSERT INTO products (id, name, description, category, brand, price, stock)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING created_at, updated_at`,
 		p.ID, p.Name, p.Description, p.Category, p.Brand, p.Price, p.Stock).
@@ -43,9 +55,11 @@ func (r *ProductRepo) Create(ctx context.Context, p *domain.Product) error {
 }
 
 func (r *ProductRepo) GetByID(ctx context.Context, id uuid.UUID) (domain.Product, error) {
+	tx := r.conn(ctx)
+
 	var p domain.Product
 
-	err := r.db.QueryRow(ctx,
+	err := tx.QueryRow(ctx,
 		`SELECT id, name, description, category, brand, price, stock, created_at, updated_at
 		 FROM products
 		 WHERE id = $1`, id).
@@ -58,7 +72,9 @@ func (r *ProductRepo) GetByID(ctx context.Context, id uuid.UUID) (domain.Product
 }
 
 func (r *ProductRepo) Update(ctx context.Context, p *domain.Product) error {
-	err := r.db.QueryRow(ctx,
+	tx := r.conn(ctx)
+
+	err := tx.QueryRow(ctx,
 		`UPDATE products
 		 SET name = $1, description = $2, category = $3, brand = $4, price = $5, stock = $6, updated_at = NOW() 
 		 WHERE id = $7 RETURNING updated_at`,
@@ -72,7 +88,9 @@ func (r *ProductRepo) Update(ctx context.Context, p *domain.Product) error {
 }
 
 func (r *ProductRepo) List(ctx context.Context, limit, offset int) ([]domain.Product, error) {
-	rows, err := r.db.Query(
+	tx := r.conn(ctx)
+
+	rows, err := tx.Query(
 		ctx,
 		`SELECT id, name, description, category, brand, price, stock, created_at, updated_at
 		 FROM products

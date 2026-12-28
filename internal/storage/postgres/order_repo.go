@@ -9,12 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type OrderRepository interface {
-	Create(ctx context.Context, o *domain.Order) error
-	GetByID(ctx context.Context, id uuid.UUID) (domain.Order, error)
-	ListByUserID(ctx context.Context, userID uuid.UUID, limit, offset int) ([]domain.Order, error)
-}
-
 type OrderDB interface {
 	queryer
 	txBeginner

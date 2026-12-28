@@ -9,12 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type UserRepository interface {
-	Create(ctx context.Context, u *domain.User) error
-	GetByID(ctx context.Context, id uuid.UUID) (domain.User, error)
-	GetByEmail(ctx context.Context, email string) (domain.User, error)
-}
-
 type UserRepo struct {
 	db queryer
 }

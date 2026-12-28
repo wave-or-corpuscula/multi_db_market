@@ -10,13 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type ProductRepository interface {
-	Create(ctx context.Context, p *domain.Product) error
-	GetByID(ctx context.Context, id uuid.UUID) (domain.Product, error)
-	Update(ctx context.Context, p *domain.Product) error
-	List(ctx context.Context, limit, offset int) ([]domain.Product, error)
-}
-
 type ProductRepo struct {
 	db queryer
 }

@@ -67,3 +67,10 @@ type OrderItem struct {
 	Quantity    int
 	CreatedAt   time.Time
 }
+
+type IdempotencyRecord struct {
+	Key         string
+	RequestHash string
+	OrderID     *uuid.UUID
+	CreatedAt   time.Time
+}

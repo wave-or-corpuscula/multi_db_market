@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 
 	"shop/internal/domain"
 
@@ -121,4 +122,40 @@ func (r *ProductRepo) List(ctx context.Context, limit, offset int) ([]domain.Pro
 	}
 
 	return products, nil
+}
+
+func (r *ProductRepo) DecrementStock(ctx context.Context, productID uuid.UUID, qty int) (domain.Product, error) {
+	tx := r.conn(ctx)
+
+	var p domain.Product
+
+	err := tx.QueryRow(ctx, `
+		UPDATE products
+		SET stock = stock - $2, updated_at = NOW()
+		WHERE id = $1 AND stock >= $2
+		RETURNING id, name, description, category, brand, price, stock, created_at, updated_at
+`, productID, qty).
+		Scan(&p.ID, &p.Name, &p.Description, &p.Category, &p.Brand, &p.Price, &p.Stock, &p.CreatedAt, &p.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			var exists bool
+			err := tx.QueryRow(ctx, `
+				SELECT EXISTS(SELECT 1 FROM products WHERE id = $1)
+				`, productID).
+				Scan(&exists)
+			if err != nil {
+				return domain.Product{}, wrap("check product exists", err)
+			}
+
+			if exists {
+				return domain.Product{}, domain.ErrInsufficientStock
+			}
+
+			return domain.Product{}, domain.ErrNotFound
+		}
+
+		return domain.Product{}, wrap("decrement stock", err)
+	}
+
+	return p, nil
 }

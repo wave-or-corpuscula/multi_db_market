@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -445,5 +446,170 @@ func TestProductRepo_ListEmpty(t *testing.T) {
 	got, err := repo.List(t.Context(), 10, 0)
 	require.NoError(t, err)
 	require.Empty(t, got)
+}
+
+func TestProductRepo_DecrementStock(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test")
+	}
+
+	pool := setupTestDB(t)
+
+	repo := NewProductRepo(pool)
+
+	createProduct := func(t *testing.T, stock int) domain.Product {
+		t.Helper()
+
+		p := domain.Product{
+			ID:    uuid.Must(uuid.NewV7()),
+			Name:  "test product",
+			Price: 100,
+			Stock: stock,
+		}
+
+		require.NoError(t, repo.Create(t.Context(), &p))
+
+		return p
+	}
+
+	stockOf := func(t *testing.T, id uuid.UUID) int {
+		t.Helper()
+
+		var stock int
+		err := pool.QueryRow(t.Context(), `SELECT stock FROM products WHERE id = $1`, id).Scan(&stock)
+		require.NoError(t, err)
+
+		return stock
+	}
+
+	tests := []struct {
+		name          string
+		initialStock  int
+		qty           int
+		missing       bool
+		expectedStock int
+		expectedError error
+	}{
+		{
+			name:          "ok",
+			initialStock:  10,
+			qty:           3,
+			expectedStock: 7,
+		},
+		{
+			name:          "exact stock",
+			initialStock:  10,
+			qty:           10,
+			expectedStock: 0,
+		},
+		{
+			name:          "insufficient stock",
+			initialStock:  10,
+			qty:           11,
+			expectedStock: 10,
+			expectedError: domain.ErrInsufficientStock,
+		},
+		{
+			name:          "zero stock",
+			initialStock:  0,
+			qty:           1,
+			expectedStock: 0,
+			expectedError: domain.ErrInsufficientStock,
+		},
+		{
+			name:          "not found",
+			missing:       true,
+			qty:           1,
+			expectedError: domain.ErrNotFound,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var id uuid.UUID
+
+			if tt.missing {
+				id = uuid.Must(uuid.NewV7())
+			} else {
+				id = createProduct(t, tt.initialStock).ID
+			}
+
+			got, err := repo.DecrementStock(t.Context(), id, tt.qty)
+
+			if tt.expectedError != nil {
+				require.ErrorIs(t, err, tt.expectedError)
+				require.Equal(t, domain.Product{}, got)
+
+				if !tt.missing {
+					require.Equal(t, tt.initialStock, stockOf(t, id))
+				}
+
+				return
+			}
+
+			require.NoError(t, err)
+			require.Equal(t, id, got.ID)
+			require.Equal(t, tt.expectedStock, got.Stock)
+			require.Equal(t, tt.expectedStock, stockOf(t, id))
+		})
+	}
+}
+
+func TestProductRepo_DecrementStockInTx(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test")
+	}
+
+	pool := setupTestDB(t)
+
+	repo := NewProductRepo(pool)
+	txManager := NewTxManager(pool)
+
+	p := domain.Product{
+		ID:    uuid.Must(uuid.NewV7()),
+		Name:  "test product",
+		Price: 100,
+		Stock: 10,
+	}
+	require.NoError(t, repo.Create(t.Context(), &p))
+
+	// success: decrement inside tx is visible after commit
+	err := txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+		got, err := repo.DecrementStock(ctx, p.ID, 4)
+		if err != nil {
+			return err
+		}
+
+		require.Equal(t, 6, got.Stock)
+
+		return nil
+	})
+	require.NoError(t, err)
+
+	var stock int
+	require.NoError(t, pool.QueryRow(t.Context(), `SELECT stock FROM products WHERE id = $1`, p.ID).Scan(&stock))
+	require.Equal(t, 6, stock)
+
+	// rollback: decrement inside failed tx is reverted
+	err = txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+		_, err := repo.DecrementStock(ctx, p.ID, 2)
+		return err
+	})
+	require.NoError(t, err)
+
+	require.NoError(t, pool.QueryRow(t.Context(), `SELECT stock FROM products WHERE id = $1`, p.ID).Scan(&stock))
+	require.Equal(t, 4, stock)
+
+	err = txManager.WithinTransaction(t.Context(), func(ctx context.Context) error {
+		if _, err := repo.DecrementStock(ctx, p.ID, 1); err != nil {
+			return err
+		}
+
+		return domain.ErrInvalidInput
+	})
+	require.ErrorIs(t, err, domain.ErrInvalidInput)
+
+	require.NoError(t, pool.QueryRow(t.Context(), `SELECT stock FROM products WHERE id = $1`, p.ID).Scan(&stock))
+	require.Equal(t, 4, stock)
 }
 

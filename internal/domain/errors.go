@@ -8,4 +8,5 @@ var (
 	ErrInsufficientStock   = errors.New("insufficient stock")
 	ErrInvalidInput        = errors.New("invalid input")
 	ErrIdempotencyConflict = errors.New("idempotency key conflict")
+	ErrAmountOverflow      = errors.New("amount overflow")
 )
